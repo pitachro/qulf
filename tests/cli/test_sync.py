@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -24,7 +25,7 @@ class DummyDB:
 class DummyPlugin:
     name = "dummy"
 
-    def get_custom_columns(self) -> dict:
+    def get_custom_columns(self) -> dict[str, dict[str, type]]:
         return {"user": {"injected_col": str}}
 
 
@@ -37,10 +38,10 @@ class DummyAuth:
 class SpecificPlugin:
     name = "specific"
 
-    def get_custom_columns(self) -> dict:
+    def get_custom_columns(self) -> dict[str, dict[str, type]]:
         return {"user": {"generic_col": str}}
 
-    def get_django_columns(self) -> dict:
+    def get_django_columns(self) -> dict[str, dict[str, type]]:
         return {"user": {"dj_specific": str}, "session": {"dj_session_col": str}}
 
 
@@ -89,9 +90,9 @@ class TestQulfSyncCommand:
 
         class EmptyAuth:
             db = DummyDB()
-            plugins = {}
+            plugins: dict[Any, Any] = {}
 
-        sys.modules["dummy_app"].empty_auth = EmptyAuth()
+        setattr(sys.modules["dummy_app"], "empty_auth", EmptyAuth())
 
         result = runner.invoke(app)
         assert result.exit_code == 0
@@ -114,7 +115,7 @@ class TestQulfSyncCommand:
         class SkipPlugin:
             name = "dummy"
 
-            def get_custom_columns(self) -> dict:
+            def get_custom_columns(self) -> dict[str, dict[str, type]]:
                 return {"user": {"injected_col": str, "ann_col": str}}
 
         sys.modules["dummy_app"].auth.plugins = {"dummy": SkipPlugin()}
@@ -166,7 +167,7 @@ class TestQulfSyncCommand:
         class GenericMissingPlugin:
             name = "generic_missing"
 
-            def get_custom_columns(self) -> dict:
+            def get_custom_columns(self) -> dict[str, dict[str, type]]:
                 return {"missing_table": {"col": str}}
 
         sys.modules["dummy_app"].auth.plugins = {
@@ -177,28 +178,40 @@ class TestQulfSyncCommand:
         assert result.exit_code == 1
         assert "no matching ORM model was found" in result.stdout
 
-    def test_sync_missing_table_specific(self) -> None:
-        Path(".qulf.toml").write_text(
-            "[qulf]\napp = 'dummy_app:auth'\nmodels = 'models.py'\n"
-        )
-        Path("models.py").write_text("class Other:\n    pass\n")
 
-        class SpecificMissingPlugin:
-            name = "specific_missing"
+def test_sync_missing_table_specific(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Mock inspect.getsource to avoid OSError in modern Python/Pytest environments
+    import inspect
 
-            def get_custom_columns(self) -> dict:
-                return {}
+    monkeypatch.setattr(
+        inspect,
+        "getsource",
+        lambda _: (
+            "def get_django_columns(self):\n    return {'missing_table': {'col': str}}"
+        ),
+    )
 
-            def get_django_columns(self) -> dict:
-                return {"missing_table": {"col": str}}
+    Path(".qulf.toml").write_text(
+        "[qulf]\napp = 'dummy_app:auth'\nmodels = 'models.py'\n"
+    )
+    Path("models.py").write_text("class Other:\n    pass\n")
 
-        sys.modules["dummy_app"].auth.plugins = {
-            "specific_missing": SpecificMissingPlugin()
-        }
+    class SpecificMissingPlugin:
+        name = "specific_missing"
 
-        result = runner.invoke(app)
-        assert result.exit_code == 1
-        assert "Could not resolve table 'missing_table'" in result.stdout
+        def get_custom_columns(self) -> dict[str, dict[str, type]]:
+            return {}
+
+        def get_django_columns(self) -> dict[str, dict[str, type]]:
+            return {"missing_table": {"col": str}}
+
+    sys.modules["dummy_app"].auth.plugins = {
+        "specific_missing": SpecificMissingPlugin()
+    }
+
+    result = runner.invoke(app)
+    assert result.exit_code == 1
+    assert "Could not resolve table 'missing_table'" in result.stdout
 
 
 class SpecificAuth:
@@ -206,8 +219,20 @@ class SpecificAuth:
     plugins = {"specific": SpecificPlugin()}
 
 
-def test_sync_with_specific_orm_method() -> None:
+def test_sync_with_specific_orm_method(monkeypatch: pytest.MonkeyPatch) -> None:
     """Hits lines 90-98 by triggering the specific_method ORM override block."""
+    # Mock inspect.getsource to avoid OSError in modern Python/Pytest environments
+    import inspect
+
+    monkeypatch.setattr(
+        inspect,
+        "getsource",
+        lambda _: (
+            """def get_django_columns(self):\n    return {'user': {'dj_specific': str}, 
+            'session': {'dj_session_col': str}}"""
+        ),
+    )
+
     Path(".qulf.toml").write_text(
         "[qulf]\napp = 'dummy_app:auth'\nmodels = 'models.py'\n"
     )
