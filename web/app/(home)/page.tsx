@@ -13,11 +13,13 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+
 import { Footer } from "@/components/Footer";
 import { GridCrosses, SectionKicker } from "@/components/home-ui/decoration";
 import { FAQAccordion } from "@/components/home-ui/faq-accordion";
 import { FeatureCard } from "@/components/home-ui/feature-card";
+import { FloatingIcons } from "@/components/home-ui/floating-icons";
+import { HeroCodeTabs } from "@/components/home-ui/hero-code-tabs";
 import { MiniList } from "@/components/home-ui/mini-list";
 import { PipInstallShowcase } from "@/components/home-ui/pip-install-showcase";
 import StatsTicker from "@/components/home-ui/stats-ticker";
@@ -32,130 +34,6 @@ import {
 } from "@/components/logo-icons";
 import { QulfArchDiagram } from "@/components/QulfArchDiagram";
 import { config } from "@/lib/shared";
-
-const CODE_LINES = [
-  {
-    text: "from qulf.plugins.oauth import OAuthPlugin",
-    indent: 0,
-    type: "import",
-  },
-  { text: "", indent: 0, type: "blank" },
-  { text: "db = SQLAlchemyAdapter(session_maker)", indent: 0, type: "code" },
-  { text: "", indent: 0, type: "blank" },
-  { text: "auth = Qulf(", indent: 0, type: "code" },
-  { text: "db=db,", indent: 4, type: "code" },
-  { text: 'config=QulfConfig(secret_key="…"),', indent: 4, type: "code" },
-  { text: "plugins=[OAuthPlugin()],", indent: 4, type: "code" },
-  { text: ")", indent: 0, type: "code" },
-  { text: "", indent: 0, type: "blank" },
-  { text: "app = FastAPI()", indent: 0, type: "code" },
-  {
-    text: 'app.include_router(serve_qulf(auth), prefix="/api/auth")',
-    indent: 0,
-    type: "code",
-  },
-  { text: "", indent: 0, type: "blank" },
-  {
-    text: "# /sign-up, /sign-in, /sign-out +8 more routes live!",
-    indent: 0,
-    type: "comment",
-  },
-];
-
-function TerminalCode() {
-  const [visibleLines, setVisibleLines] = useState(0);
-  const [caretLine, setCaretLine] = useState(0);
-
-  useEffect(() => {
-    if (visibleLines >= CODE_LINES.length) return;
-    const delay =
-      CODE_LINES[visibleLines]?.type === "blank"
-        ? 80
-        : CODE_LINES[visibleLines]?.type === "comment"
-          ? 250
-          : 120;
-    const t = setTimeout(() => {
-      setVisibleLines((v) => v + 1);
-      setCaretLine(visibleLines + 1);
-    }, delay);
-    return () => clearTimeout(t);
-  }, [visibleLines]);
-
-  function renderLine(
-    line: (typeof CODE_LINES)[number],
-    i: number,
-    visible: boolean,
-  ) {
-    if (!visible) return null;
-    const indent = " ".repeat(line.indent);
-    if (line.type === "blank") return <div key={i} className="h-4" />;
-
-    if (line.type === "import") {
-      const [_from, ...rest] = line.text.split(" ");
-      const joined = rest.join(" ");
-      const importIdx = joined.indexOf("import");
-      const mod = joined.slice(0, importIdx).trim();
-      const names = joined.slice(importIdx + 7);
-      return (
-        <div
-          key={i}
-          className="flex items-baseline gap-0 font-mono text-[13px] leading-6"
-        >
-          <span className="text-red-400 font-semibold">from</span>
-          <span className="text-neutral-500">&nbsp;{mod}&nbsp;</span>
-          <span className="text-red-400 font-semibold">import</span>
-          <span className="text-neutral-300">&nbsp;{names}</span>
-          {i === caretLine - 1 && visibleLines < CODE_LINES.length && (
-            <span className="ml-0.5 inline-block w-0.5 h-3.5 bg-red-400 animate-pulse" />
-          )}
-        </div>
-      );
-    }
-
-    if (line.type === "comment") {
-      return (
-        <div
-          key={i}
-          className="font-mono text-[13px] leading-6 text-neutral-600"
-        >
-          {indent}
-          {line.text}
-        </div>
-      );
-    }
-
-    return (
-      <div key={i} className="font-mono text-[13px] leading-6 text-neutral-300">
-        {indent}
-        {line.text}
-        {i === caretLine - 1 && visibleLines < CODE_LINES.length && (
-          <span className="ml-0.5 inline-block w-0.5 h-3.5 bg-red-400 animate-pulse align-middle" />
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-lg border border-neutral-800 bg-black overflow-hidden">
-      {/* Terminal chrome */}
-      <div className="flex items-center gap-1.5 px-4 py-3 border-b border-neutral-800">
-        <span className="size-3 rounded-full bg-[#ff5f57]" />
-        <span className="size-3 rounded-full bg-[#febc2e]" />
-        <span className="size-3 rounded-full bg-[#28c840]" />
-        <span className="ml-3 text-xs text-neutral-600 font-mono">main.py</span>
-      </div>
-      <div className="px-5 py-4 min-h-70">
-        {CODE_LINES.map((line, i) => renderLine(line, i, i < visibleLines))}
-        {visibleLines >= CODE_LINES.length && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-neutral-700">
-            <span className="size-1.5 rounded-full bg-red-600 animate-ping" />
-            Done — collecting sessions.
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export default function HomePage() {
   /* Capability index */
@@ -307,7 +185,11 @@ export default function HomePage() {
     <>
       <main className="overflow-clip bg-neutral-950 text-white">
         {/*  1. HERO  */}
-        <section className="border-b border-neutral-800" aria-label="Hero">
+        <section
+          className="relative border-b border-neutral-800"
+          aria-label="Hero"
+        >
+          <FloatingIcons />
           <div className="relative mx-auto max-w-7xl border-x border-neutral-800">
             <GridCrosses />
             <div className="grid lg:grid-cols-12">
@@ -335,13 +217,6 @@ export default function HomePage() {
                   }}
                 />
                 <div className="relative">
-                  <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-red-900 bg-red-950/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] text-red-400">
-                    <span className="relative flex size-1.5">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />
-                      <span className="relative inline-flex size-1.5 rounded-full bg-red-500" />
-                    </span>
-                    Everything Python Auth
-                  </div>
                   <h1 className="font-display-heading">
                     The Modern
                     <br />
@@ -392,9 +267,9 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right: terminal */}
-              <div className="flex flex-col justify-center px-5 py-10 sm:px-8 lg:col-span-5 lg:px-10 lg:py-12">
-                <TerminalCode />
+              {/* Right: tabbed code examples */}
+              <div className="flex justify-center flex-col lg:col-span-5">
+                <HeroCodeTabs />
               </div>
             </div>
 
