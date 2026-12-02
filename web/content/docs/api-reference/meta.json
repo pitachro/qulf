@@ -1,4 +1,7 @@
 {
-  "pages": ["index", "public-api"],
+  "pages": [
+    "public-api",
+    "index"
+  ],
   "icon": "BookOpen"
 }
