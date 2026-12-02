@@ -62,9 +62,9 @@ auth = Qulf(
 )
 
 # Django ORM — no session factory needed
-from qulf.adapters.django import DjangoAdapter
+from qulf.adapters.django import DjangoORMAdapter
 auth = Qulf(
-  db=DjangoAdapter(), 
+  db=DjangoORMAdapter(), 
   config=cfg
 )`,
   },
@@ -84,14 +84,14 @@ app.include_router(serve_qulf(auth), prefix="/api/auth")
 
 
 # ── Protecting your own routes ─────────────────────────────
-from fastapi import Depends, HTTPException
-from qulf.types import QulfRequest
+from fastapi import Depends, HTTPException, Request
 
-async def get_current_user(request: QulfRequest):
-    session = await auth.get_session_from_cookies(request)
-    if not session:
+async def get_current_user(request: Request):
+    result = await auth.get_session_from_cookies(request.cookies)
+    if not result:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    return session.user
+    session, user = result
+    return user
 
 @app.get("/me")
 async def me(user=Depends(get_current_user)):
@@ -108,6 +108,8 @@ from qulf.plugins.magic_link import MagicLinkPlugin
 from qulf.providers.github import GitHubProvider
 from qulf.providers.google import GoogleProvider
 
+async def send_magic_link(email: str, token: str): ...
+
 auth = Qulf(
     db=db_adapter,
     config=QulfConfig(
@@ -118,9 +120,9 @@ auth = Qulf(
         ],
     ),
     plugins=[
-        OAuthPlugin(),    # /oauth/{provider}/login + /callback
-        TOTPPlugin(),     # /totp/setup + /totp/verify
-        MagicLinkPlugin(), # /magic-link/send + /magic-link/verify
+        OAuthPlugin(),                    # /oauth/{provider}/login + /callback
+        TOTPPlugin(),                     # /totp/setup + /totp/verify
+        MagicLinkPlugin(send_magic_link), # /magic-link/send + /magic-link/verify
     ],
 )`,
   },
@@ -128,18 +130,18 @@ auth = Qulf(
     id: "protect",
     label: "Route Protection",
     filename: "app/main.py",
-    code: `from litestar import Litestar, get
+    code: `from litestar import Litestar, Request, Router, get
 from litestar.di import Provide
+from litestar.exceptions import NotAuthorizedException
 from qulf.frameworks.litestar import serve_qulf
-from qulf.types import QulfRequest
 from app.auth import auth
 
-async def current_user(request: QulfRequest):
-    session = await auth.get_session_from_cookies(request)
-    if not session:
-        from litestar.exceptions import NotAuthorizedException
+async def current_user(request: Request):
+    result = await auth.get_session_from_cookies(request.cookies)
+    if not result:
         raise NotAuthorizedException()
-    return session.user
+    session, user = result
+    return user
 
 @get("/me", dependencies={"user": Provide(current_user)})
 async def me(user) -> dict:
@@ -147,7 +149,7 @@ async def me(user) -> dict:
 
 app = Litestar(
     route_handlers=[
-        *serve_qulf(auth, prefix="/api/auth"),
+        Router(path="/api/auth", route_handlers=[serve_qulf(auth)]),
         me,
     ]
 )`,
