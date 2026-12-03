@@ -47,7 +47,7 @@ The core orchestrator, configuration models, cryptography helpers, and validatio
 | `PasswordResetConfig` | `qulf.config` | Submodule | Configures `token_expires_in` and `auto_verify_email` for password reset flows. | [Configuration](/docs/api-reference#password_reset-passwordresetconfig) |
 | `EmailVerificationConfig` | `qulf.config` | Submodule | Configures `token_expires_in` and `require_for_sign_in` for email verification. | [Configuration](/docs/api-reference#email_verification-emailverificationconfig) |
 | `EmailUpdateConfig` | `qulf.config` | Submodule | Configures `require_verification` when updating a user's email address. | [Configuration](/docs/api-reference#email_update-emailupdateconfig) |
-| `AccountDeletionConfig` | `qulf.config` | Submodule | Configures `enabled` to allow or disable the self-service `DELETE /account` endpoint. | [Configuration](/docs/api-reference#account_deletion-accountdeletionconfig) |
+| `AccountDeletionConfig` | `qulf.config` | Submodule | Configures `enabled` to allow or disable the self-service `DELETE /delete-account` endpoint. | [Configuration](/docs/api-reference#account_deletion-accountdeletionconfig) |
 | `EmailHooks` | `qulf.config` | Submodule | Async callback hooks (`send_password_reset`, `send_verification`) for dispatching emails. | [Configuration](/docs/api-reference#email_hooks-emailhooks) |
 | `generate_session_token` | `qulf.crypto` | Submodule | Generates cryptographically secure URL-safe random tokens (`secrets.token_urlsafe`). | [Security](/docs/security) |
 | `hash_password` | `qulf.crypto` | Submodule | Hashes plaintext passwords with Argon2 (`argon2-cffi`). | [Security](/docs/security#password-hashing-argon2) |
