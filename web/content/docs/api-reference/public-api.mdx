@@ -1,0 +1,247 @@
+---
+title: Public API
+description: Complete index of Qulf's top-level exports and submodule APIs grouped by category.
+icon: Library
+---
+
+# Public API Reference
+
+This page consolidates every public symbol exported by `qulf` and its submodules, organized by domain with direct links to detailed guides.
+
+## Top-Level Package Exports (`qulf`)
+
+`qulf.__init__` re-exports **36 symbols** directly from the package root (`from qulf import ...`). Symbols marked **Top-level** in the tables below are included in `qulf.__all__` and can be imported directly from `qulf` (as well as their defining submodule, except `__version__` which lives only on `qulf`).
+
+```python title="app/imports.py"
+from qulf import (
+    Qulf,
+    QulfConfig,
+    DatabaseAdapter,
+    QulfPlugin,
+    User,
+    UserCreate,
+    Session,
+    QulfRequest,
+    QulfResponse,
+    QulfRoute,
+    QulfException,
+    __version__,
+)
+```
+
+---
+
+## Core
+
+The core orchestrator, configuration models, cryptography helpers, and validation utilities.
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `Qulf` | `qulf` / `qulf.core` | Top-level | Central authentication orchestrator managing auth flows, sessions, RBAC, and plugins. | [API Reference](/docs/api-reference) |
+| `QulfConfig` | `qulf` / `qulf.config` | Top-level | Pydantic settings object configuring cookies, sessions, deletion, recovery, and email hooks. | [Configuration](/docs/api-reference#configuration-reference-qulfconfig) |
+| `__version__` | `qulf` | Top-level | Installed package version string from package metadata (or `"unknown"`). | — |
+| `SessionConfig` | `qulf.config` | Submodule | Configures session strategy (`"database"` or `"jwt"`), `expires_in_days`, and `update_age_days`. | [Sessions](/docs/sessions) |
+| `CookieConfig` | `qulf.config` | Submodule | Configures session cookie `name`, `secure`, `same_site`, and `http_only` settings. | [Security](/docs/security#cookie-security) |
+| `DeletionStrategy` | `qulf.config` | Submodule | Enum specifying `"soft"` vs `"hard"` deletion behavior. | [Configuration](/docs/api-reference#deletion-deletionconfig) |
+| `DeletionConfig` | `qulf.config` | Submodule | Controls default and per-table (`table_overrides`) soft vs. hard deletion behavior. | [Configuration](/docs/api-reference#deletion-deletionconfig) |
+| `PasswordResetConfig` | `qulf.config` | Submodule | Configures `token_expires_in` and `auto_verify_email` for password reset flows. | [Configuration](/docs/api-reference#password_reset-passwordresetconfig) |
+| `EmailVerificationConfig` | `qulf.config` | Submodule | Configures `token_expires_in` and `require_for_sign_in` for email verification. | [Configuration](/docs/api-reference#email_verification-emailverificationconfig) |
+| `EmailUpdateConfig` | `qulf.config` | Submodule | Configures `require_verification` when updating a user's email address. | [Configuration](/docs/api-reference#email_update-emailupdateconfig) |
+| `AccountDeletionConfig` | `qulf.config` | Submodule | Configures `enabled` to allow or disable the self-service `DELETE /account` endpoint. | [Configuration](/docs/api-reference#account_deletion-accountdeletionconfig) |
+| `EmailHooks` | `qulf.config` | Submodule | Async callback hooks (`send_password_reset`, `send_verification`) for dispatching emails. | [Configuration](/docs/api-reference#email_hooks-emailhooks) |
+| `generate_session_token` | `qulf.crypto` | Submodule | Generates cryptographically secure URL-safe random tokens (`secrets.token_urlsafe`). | [Security](/docs/security) |
+| `hash_password` | `qulf.crypto` | Submodule | Hashes plaintext passwords with Argon2 (`argon2-cffi`). | [Security](/docs/security#password-hashing-argon2) |
+| `verify_password` | `qulf.crypto` | Submodule | Verifies a plaintext password against an Argon2 hash in constant time. | [Security](/docs/security#constant-time-verification) |
+| `UserValidator` | `qulf.validators` | Submodule | Fluent chainable validator for `User` attributes and assertions. | [Validators](/docs/validators) |
+
+> **Note:** Top-level `from qulf import QulfConfig` resolves to `qulf.config.QulfConfig` (engine configuration). `qulf.apps.QulfConfig` is Django's `AppConfig` subclass for `INSTALLED_APPS`.
+
+---
+
+## Types
+
+Pydantic V2 data transfer models and enums shared across adapters, plugins, and framework helpers.
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `User` | `qulf` / `qulf.types` | Top-level | Public user record returned by Qulf (password hash excluded). | [Types](/docs/types#user-models) |
+| `UserCreate` | `qulf` / `qulf.types` | Top-level | Input schema for creating a user during registration. | [Types](/docs/types#user-models) |
+| `UserUpdate` | `qulf` / `qulf.types` | Top-level | Update payload schema (`id`, `name`, `email`, `username`, optional `email_verified_at`). | [Types](/docs/types#user-models) |
+| `UserWithPassword` | `qulf` / `qulf.types` | Top-level | Internal user schema including `hashed_password` for credential checks. | [Types](/docs/types#user-models) |
+| `Session` | `qulf` / `qulf.types` | Top-level | Active session entity (`token`, `user_id`, `expires_at`, metadata). | [Types](/docs/types#session-model) |
+| `Account` | `qulf` / `qulf.types` | Top-level | Persisted linked OAuth account record (`id`, timestamps, provider data). | [Types](/docs/types#oauth-account-models) |
+| `AccountCreate` | `qulf` / `qulf.types` | Top-level | Input schema for linking a third-party OAuth account. | [Types](/docs/types#oauth-account-models) |
+| `Role` | `qulf` / `qulf.types` | Top-level | RBAC role entity (`id`, `name`, `description`). | [Types](/docs/types#rbac-models) |
+| `Permission` | `qulf` / `qulf.types` | Top-level | RBAC permission entity (`id`, `name`, `description`). | [Types](/docs/types#rbac-models) |
+| `PasskeyCredential` | `qulf` / `qulf.types` | Top-level | Persisted WebAuthn credential (`credential_id`, `public_key`, `sign_count`, `name`). | [Types](/docs/types#passkey-models) |
+| `PasskeyCredentialCreate` | `qulf` / `qulf.types` | Top-level | Input schema for registering a new WebAuthn passkey credential. | [Types](/docs/types#passkey-models) |
+| `CoreModel` | `qulf.types` | Submodule | Shared Pydantic base model providing `id`, `created_at`, `updated_at`, and `extra="allow"`. | [Types](/docs/types#base-model) |
+| `RoleBase` | `qulf.types` | Submodule | Base fields (`name`, `description`) inherited by `Role`. | [Types](/docs/types#rbac-models) |
+| `PermissionBase` | `qulf.types` | Submodule | Base fields (`name`, `description`) inherited by `Permission`. | [Types](/docs/types#rbac-models) |
+| `SupportedORM` | `qulf.types` | Submodule | Enum of supported ORMs (`django`, `sqlalchemy`, `sqlmodel`, `mongo`). | [Types](/docs/types#internal-enums) |
+| `ConfigLocation` | `qulf.types` | Submodule | Enum of CLI config targets (`pyproject.toml`, `.qulf.toml`). | [Types](/docs/types#internal-enums) |
+
+---
+
+## Exceptions
+
+All Qulf errors inherit from `QulfException`. Every exception except `ModelResolutionError` is exported from the package root.
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `QulfException` | `qulf` / `qulf.exceptions` | Top-level | Base exception class for all Qulf errors. | [Exceptions](/docs/exceptions#core-hierarchy) |
+| `ConfigurationError` | `qulf` / `qulf.exceptions` | Top-level | Invalid or missing engine, adapter, or plugin configuration. | [Exceptions](/docs/exceptions#core-hierarchy) |
+| `UserAlreadyExistsError` | `qulf` / `qulf.exceptions` | Top-level | Registration attempted with an existing email or username. | [Exceptions](/docs/exceptions#core-hierarchy) |
+| `AuthenticationError` | `qulf` / `qulf.exceptions` | Top-level | Base class for credential, token, session, and account-state auth failures. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `AuthorizationError` | `qulf` / `qulf.exceptions` | Top-level | User lacks the required role or permission. | [Exceptions](/docs/exceptions#authorization-errors) |
+| `UserNotFoundError` | `qulf` / `qulf.exceptions` | Top-level | Target user record could not be found. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `UserAccountDeactivatedError` | `qulf` / `qulf.exceptions` | Top-level | Raised when a user account has been soft-deleted. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `UserEmailNotVerifiedError` | `qulf` / `qulf.exceptions` | Top-level | Operation blocked because email verification is required and pending. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `UserPasswordLoginDisabledError` | `qulf` / `qulf.exceptions` | Top-level | Password sign-in attempted on a passwordless (e.g., OAuth-only) account. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `InvalidCredentialsError` | `qulf` / `qulf.exceptions` | Top-level | Email or password verification failed. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `InvalidTokenError` | `qulf` / `qulf.exceptions` | Top-level | Token signature, format, or purpose check failed. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `SessionExpiredError` | `qulf` / `qulf.exceptions` | Top-level | Session or time-bound token has passed its expiration timestamp. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `Requires2FAError` | `qulf` / `qulf.exceptions` | Top-level | Password valid, but a second factor is required (exposes `temp_token`). | [Exceptions](/docs/exceptions#core-hierarchy) |
+| `PasskeyVerificationError` | `qulf` / `qulf.exceptions` | Top-level | WebAuthn challenge or signature verification failed. | [Exceptions](/docs/exceptions#authentication-errors) |
+| `RateLimitExceededError` | `qulf` / `qulf.exceptions` | Top-level | Request quota exceeded (exposes `retry_after` in seconds). | [Exceptions](/docs/exceptions#core-hierarchy) |
+| `ModelResolutionError` | `qulf.exceptions` | Submodule | Raised by the CLI model resolver (`qulf sync`) when a local ORM models module cannot be loaded or resolved. | [Exceptions](/docs/exceptions#core-hierarchy) |
+
+---
+
+## Plugins & OAuth Providers
+
+Base plugin contract, official built-in plugins (`qulf.plugins`), and OAuth2/OIDC providers (`qulf.providers`).
+
+### Plugins (`qulf.plugins`)
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `QulfPlugin` | `qulf` / `qulf.plugins` | Top-level | Base class defining lifecycle hooks, schema injection, and route registration. | [Custom Plugins](/docs/plugins/custom) |
+| `OAuthPlugin` | `qulf.plugins` | Submodule | Social OAuth2 / OIDC login and account linking (`/oauth/{provider}/...`). | [OAuth Plugin](/docs/plugins/oauth) |
+| `MagicLinkPlugin` | `qulf.plugins` | Submodule | Passwordless sign-in via short-lived JWT email links. | [Magic Link Plugin](/docs/plugins/magic-link) |
+| `TOTPPlugin` | `qulf.plugins` | Submodule | Time-based One-Time Password 2FA setup (`/2fa/setup`), activation (`/2fa/enable`), and login verification (`/2fa/verify_login`). | [TOTP Plugin](/docs/plugins/totp) |
+| `PasskeyPlugin` | `qulf.plugins` | Submodule | WebAuthn / FIDO2 passkey registration and passwordless sign-in. | [Passkey Plugin](/docs/plugins/passkey) |
+| `SessionManagementPlugin` | `qulf.plugins` | Submodule | Exposes `/session/list`, `/session/revoke`, and `/session/revoke-all`. | [Session Plugin](/docs/plugins/session) |
+| `RateLimitPlugin` | `qulf.plugins` | Submodule | Protects sign-in and auth endpoints using configurable limiter backends. | [Rate Limiting](/docs/rate-limiting) |
+
+### OAuth Providers (`qulf.providers`)
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `BaseOAuthProvider` | `qulf.providers` | Submodule | Abstract provider base defining `get_authorization_url`, `exchange_code`, and `get_user_profile`. | [OAuth Plugin](/docs/plugins/oauth) |
+| `OAuthTokenResponse` | `qulf.providers` | Submodule | Pydantic model representing token exchange results from a provider. | [OAuth Plugin](/docs/plugins/oauth) |
+| `OAuthUserProfile` | `qulf.providers` | Submodule | Normalized user profile returned by `get_user_profile`. | [OAuth Plugin](/docs/plugins/oauth) |
+| `GitHubProvider` | `qulf.providers` | Submodule | GitHub OAuth2 provider implementation. | [OAuth Plugin](/docs/plugins/oauth) |
+| `GoogleProvider` | `qulf.providers` | Submodule | Google OAuth2 / OpenID Connect provider implementation. | [OAuth Plugin](/docs/plugins/oauth) |
+| `DiscordProvider` | `qulf.providers` | Submodule | Discord OAuth2 provider implementation. | [OAuth Plugin](/docs/plugins/oauth) |
+| `AppleProvider` | `qulf.providers` | Submodule | Sign in with Apple provider with ES256 client-secret JWT signing. | [OAuth Plugin](/docs/plugins/oauth) |
+| `OIDCProvider` | `qulf.providers` | Submodule | Generic OpenID Connect provider with discovery or explicit endpoint support. | [OAuth Plugin](/docs/plugins/oauth) |
+
+---
+
+## Database Adapters
+
+Storage abstraction contracts, concrete ORM/ODM adapters, and default model mixins.
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `DatabaseAdapter` | `qulf` / `qulf.adapters` | Top-level | Abstract base class defining all async persistence methods for users, sessions, accounts, passkeys, and RBAC. | [Custom Adapters](/docs/adapters/custom) |
+| `SchemaAdapter` | `qulf.adapters.base` | Submodule | Structural `Protocol` defining `inject_custom_columns()` for plugin schema injection. | [Custom Adapters](/docs/adapters/custom) |
+| `SQLAlchemyAdapter` | `qulf.adapters.sqlalchemy` | Submodule | Async SQLAlchemy 2.0 adapter implementing `DatabaseAdapter` and `SchemaAdapter`. | [SQLAlchemy](/docs/adapters/sqlalchemy) |
+| `SQLModelAdapter` | `qulf.adapters.sqlmodel` | Submodule | Async SQLModel adapter implementing `DatabaseAdapter` and `SchemaAdapter`. | [SQLModel](/docs/adapters/sqlmodel) |
+| `DjangoORMAdapter` | `qulf.adapters.django` | Submodule | Django ORM adapter implementing `DatabaseAdapter` and `SchemaAdapter`. | [Django ORM](/docs/adapters/django) |
+| `MotorAdapter` | `qulf.adapters.motor` | Submodule | MongoDB Motor async driver adapter implementing `DatabaseAdapter`. | [Motor (MongoDB)](/docs/adapters/motor) |
+| `QulfConfig` (AppConfig) | `qulf.apps` | Submodule | Django `AppConfig` registered in `INSTALLED_APPS` to load default Django models. | [Django ORM](/docs/adapters/django) |
+
+Each SQL/ORM adapter module also exposes mixins and default models for ejecting or extending tables:
+
+- **`qulf.adapters.sqlalchemy`**: `QulfBase`, `UserMixin`, `SessionMixin`, `AccountMixin`, `RoleMixin`, `PermissionMixin`, `user_role`, `role_permission`, `DefaultUser`, `DefaultSession`, `DefaultAccount`, `DefaultRole`, `DefaultPermission`, `DefaultPasskey` ([SQLAlchemy](/docs/adapters/sqlalchemy))
+- **`qulf.adapters.sqlmodel`**: `UserMixin`, `SessionMixin`, `AccountMixin`, `UserRoleLink`, `RolePermissionLink`, `DefaultUser`, `DefaultSession`, `DefaultAccount`, `DefaultRole`, `DefaultPermission`, `DefaultPasskey` ([SQLModel](/docs/adapters/sqlmodel))
+- **`qulf.adapters.django`**: `UserMixin`, `SessionMixin`, `AccountMixin`, `RoleMixin`, `PermissionMixin`, `PasskeyMixin`, `DefaultUser`, `DefaultSession`, `DefaultAccount`, `DefaultRole`, `DefaultPermission`, `DefaultUserRole`, `DefaultRolePermission`, `DefaultPasskey` ([Django ORM](/docs/adapters/django))
+
+---
+
+## Frameworks
+
+HTTP adapters translate native framework requests/responses to Qulf's routing layer (`QulfRequest` / `QulfResponse`) and expose native auth dependencies and RBAC guards.
+
+### Shared Request Models (`qulf.frameworks`)
+
+Exported in `qulf.frameworks.__all__` (defined in `qulf.frameworks.base`) for custom framework adapter authors:
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `SignInRequest` | `qulf.frameworks` | Submodule | Request body schema (`email`, `password`). | [Custom Frameworks](/docs/frameworks/custom) |
+| `ForgotPasswordRequest` | `qulf.frameworks` | Submodule | Request body schema (`email`). | [Custom Frameworks](/docs/frameworks/custom) |
+| `ResetPasswordRequest` | `qulf.frameworks` | Submodule | Request body schema (`token`, `new_password`). | [Custom Frameworks](/docs/frameworks/custom) |
+| `VerifyEmailRequest` | `qulf.frameworks` | Submodule | Request body schema (`token`). | [Custom Frameworks](/docs/frameworks/custom) |
+| `ChangePasswordRequest` | `qulf.frameworks` | Submodule | Request body schema (`old_password`, `new_password`). | [Custom Frameworks](/docs/frameworks/custom) |
+
+### Official Framework Integrations
+
+All framework-specific helpers are submodule-only (not re-exported from top-level `qulf`).
+
+| Framework | Import Path | Scope | Router Factory | Session / User Helpers | RBAC Guards | Docs |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **FastAPI** | `qulf.frameworks.fastapi` | Submodule | `serve_qulf(auth) -> APIRouter` | `get_current_session(auth)`, `get_current_user(auth)` | `RequiresRole`, `RequiresPermission` | [FastAPI](/docs/frameworks/fastapi) |
+| **Litestar** | `qulf.frameworks.litestar` | Submodule | `serve_qulf(auth) -> Router` | `get_current_session(auth)`, `get_current_user(auth)` | `RequiresRole`, `RequiresPermission` | [Litestar](/docs/frameworks/litestar) |
+| **Django** | `qulf.frameworks.django` | Submodule | `serve_qulf(auth) -> list` | `get_current_session(auth)`, `get_current_user(auth)` | `@requires_role`, `@requires_permission` | [Django](/docs/frameworks/django) |
+| **Flask** | `qulf.frameworks.flask` | Submodule | `serve_qulf(auth) -> Blueprint` | `get_current_session(auth)`, `get_current_user(auth)` | `@requires_role`, `@requires_permission` | [Flask](/docs/frameworks/flask) |
+
+---
+
+## Routing
+
+Framework-agnostic HTTP models connecting plugins and custom framework adapters. All five symbols are exported at top level.
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `HttpMethod` | `qulf` / `qulf.routing` | Top-level | Enum of HTTP methods (`DELETE`, `GET`, `HEAD`, `OPTIONS`, `PATCH`, `POST`, `PUT`, `TRACE`). | [Routing System](/docs/routing#httpmethod) |
+| `QulfRequest` | `qulf` / `qulf.routing` | Top-level | Framework-agnostic request wrapper (`body`, `query_params`, `path_params`, `cookies`, `ip_address`, `user_agent`). | [Routing System](/docs/routing#qulfrequest) |
+| `CookieOptions` | `qulf` / `qulf.routing` | Top-level | Serializable cookie directive (`key`, `value`, `httponly`, `secure`, `samesite`). | [Routing System](/docs/routing#cookieoptions) |
+| `QulfResponse` | `qulf` / `qulf.routing` | Top-level | Framework-agnostic response model (`status_code`, `body`, `headers`, `set_cookies`, `delete_cookies`). | [Routing System](/docs/routing#qulfresponse) |
+| `QulfRoute` | `qulf` / `qulf.routing` | Top-level | Route definition returned by `plugin.get_routes()` (`path`, `methods`, `handler`, `require_roles`, `require_permissions`). | [Routing System](/docs/routing#qulfroute) |
+
+---
+
+## Rate Limiting
+
+Rate limiter contracts, algorithm configurations, and in-memory / Redis backends exported by `qulf.rate_limit` (`qulf.rate_limit.__all__`).
+
+| Symbol | Import Path | Scope | Description | Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| `BaseRateLimiter` | `qulf.rate_limit` | Submodule | Abstract limiter interface defining `async def consume(key: str, tokens: int = 1) -> RateLimitResult`. | [Rate Limiting](/docs/rate-limiting) |
+| `RateLimitResult` | `qulf.rate_limit` | Submodule | Decision result (`allowed`, `remaining`, `reset_in`). | [Rate Limiting](/docs/rate-limiting) |
+| `FixedWindowConfig` | `qulf.rate_limit` | Submodule | Configuration (`max_requests`, `window_seconds`) for fixed-window limiters. | [Rate Limiting](/docs/rate-limiting) |
+| `SlidingWindowConfig` | `qulf.rate_limit` | Submodule | Configuration (`max_requests`, `window_seconds`) for sliding-window log limiters. | [Rate Limiting](/docs/rate-limiting) |
+| `TokenBucketConfig` | `qulf.rate_limit` | Submodule | Configuration (`capacity`, `refill_rate`) for token-bucket limiters. | [Rate Limiting](/docs/rate-limiting) |
+| `InMemoryFixedWindow` | `qulf.rate_limit` | Submodule | Single-process fixed-window rate limiter. | [Rate Limiting](/docs/rate-limiting) |
+| `RedisFixedWindow` | `qulf.rate_limit` | Submodule | Distributed Redis-backed fixed-window rate limiter (`qulf[redis]`). | [Rate Limiting](/docs/rate-limiting) |
+| `InMemorySlidingWindowLog` | `qulf.rate_limit` | Submodule | Single-process sliding-window log rate limiter. | [Rate Limiting](/docs/rate-limiting) |
+| `RedisSlidingWindowLog` | `qulf.rate_limit` | Submodule | Distributed Redis-backed sliding-window log rate limiter (`qulf[redis]`). | [Rate Limiting](/docs/rate-limiting) |
+| `InMemoryTokenBucket` | `qulf.rate_limit` | Submodule | Single-process token-bucket rate limiter. | [Rate Limiting](/docs/rate-limiting) |
+| `RedisTokenBucket` | `qulf.rate_limit` | Submodule | Distributed Redis-backed token-bucket rate limiter (`qulf[redis]`). | [Rate Limiting](/docs/rate-limiting) |
+
+---
+
+## CLI
+
+Qulf installs the `qulf` console script (`qulf.cli.main:app`) powered by Typer for project scaffolding, AST plugin column syncing, and database migrations.
+
+| Command / Symbol | Entrypoint / Module | Description | Docs |
+| :--- | :--- | :--- | :--- |
+| `qulf` (`app`) | `qulf.cli.main:app` | Root Typer CLI application. | [CLI Tooling](/docs/cli) |
+| `qulf init` | `qulf.cli.commands.init` | Interactively writes `.qulf.toml` / `pyproject.toml` settings and scaffolds local ORM models. | [CLI Tooling — `qulf init`](/docs/cli#1-project-initialization-qulf-init) |
+| `qulf sync` | `qulf.cli.commands.sync` | Reads active plugins and injects missing plugin columns into your ejected models via LibCST AST transforms. | [CLI Tooling — `qulf sync`](/docs/cli#2-plugin-schema-synchronization-qulf-sync) |
+| `qulf migrate` | `qulf.cli.commands.migrate` | Generates or applies database migrations (Alembic or Django `makemigrations` / `migrate`). | [CLI Tooling — `qulf migrate`](/docs/cli#3-migration-orchestration-qulf-migrate) |
+
+```bash title="terminal"
+qulf init
+qulf sync
+qulf migrate
+```
+
+## See Also
+
+- [API Reference](/docs/api-reference) — Detailed method signatures, parameters, and examples for `Qulf`, `QulfConfig`, and `QulfPlugin`.
+- Source entrypoints: `src/qulf/__init__.py`, `src/qulf/plugins/__init__.py`, `src/qulf/providers/__init__.py`, `src/qulf/frameworks/__init__.py`, `src/qulf/rate_limit/__init__.py`.
