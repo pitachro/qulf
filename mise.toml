@@ -203,20 +203,19 @@ echo "✅ Wheel smoke test passed successfully!"
 
 # Git helpers
 [tasks.sync]
-description = "Sync local main with upstream"
+description = "Sync local main with origin"
 run = [
-  "git fetch upstream",
+  "git fetch origin",
   "git switch main",
-  "git reset --hard upstream/main",
-  "git push origin main --force-with-lease"
+  "git reset --hard origin/main",
 ]
 
 [tasks.start]
-description = "Create a new branch from the latest upstream main"
+description = "Create a new branch from the latest origin/main"
 run = [
-  "git fetch upstream",
+  "git fetch origin",
   "git switch main",
-  "git reset --hard upstream/main",
+  "git reset --hard origin/main",
   "git switch -c ${usage_branch}",
 ]
 usage = '''
