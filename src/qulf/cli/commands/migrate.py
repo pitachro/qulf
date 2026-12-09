@@ -2,6 +2,7 @@ import importlib
 import os
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -68,8 +69,30 @@ def _run_command(cmd: list[str]) -> None:
         raise typer.Exit(1)
 
 
-def _ensure_single_alembic_head(config_path: Path = Path("alembic.ini")) -> None:
+def _resolve_alembic_configs() -> tuple[Path, Path, Path | None]:
+    """Resolves (ini_path, toml_path, explicit_env_path) matching Alembic CLI."""
+    env_cfg = os.environ.get("ALEMBIC_CONFIG")
+    if env_cfg and Path(env_cfg).name == "pyproject.toml":
+        return Path("alembic.ini"), Path(env_cfg), Path(env_cfg)
+    if env_cfg:
+        return Path(env_cfg), Path("pyproject.toml"), Path(env_cfg)
+    return Path("alembic.ini"), Path("pyproject.toml"), None
+
+
+def _has_alembic_toml_section(toml_path: Path) -> bool:
+    if not toml_path.exists():
+        return False
+    doc = tomlkit.parse(toml_path.read_text(encoding="utf-8"))
+    tool = doc.get("tool")
+    return isinstance(tool, Mapping) and "alembic" in tool
+
+
+def _ensure_single_alembic_head(
+    ini_path: Path = Path("alembic.ini"),
+    toml_path: Path = Path("pyproject.toml"),
+) -> None:
     """Aborts if the Alembic script directory has multiple head revisions."""
+    # Lazy import because alembic is an optional extra.
     try:
         from alembic.config import Config
         from alembic.script import ScriptDirectory
@@ -83,7 +106,7 @@ def _ensure_single_alembic_head(config_path: Path = Path("alembic.ini")) -> None
         raise typer.Exit(1)
 
     try:
-        cfg = Config(str(config_path))
+        cfg = Config(file_=str(ini_path), toml_file=str(toml_path))
         script = ScriptDirectory.from_config(cfg)
         heads = script.get_heads()
     except CommandError as e:
@@ -146,15 +169,22 @@ def migrate_models(
             _run_command([sys.executable, "manage.py", "migrate"])
 
     elif orm_name in ["sqlalchemy", "sqlmodel"]:
-        alembic_config = Path(os.environ.get("ALEMBIC_CONFIG") or "alembic.ini")
-        if not alembic_config.exists():
+        ini_config, toml_config, env_required = _resolve_alembic_configs()
+        if env_required is not None:
+            if not env_required.exists():
+                console.print(
+                    f"[bold red]Error:[/] '{env_required}' not found. "
+                    "Please initialize Alembic in your project root."
+                )
+                raise typer.Exit(1)
+        elif not ini_config.exists() and not _has_alembic_toml_section(toml_config):
             console.print(
-                f"[bold red]Error:[/] '{alembic_config}' not found. "
+                f"[bold red]Error:[/] '{ini_config}' not found. "
                 "Please initialize Alembic in your project root."
             )
             raise typer.Exit(1)
 
-        _ensure_single_alembic_head(alembic_config)
+        _ensure_single_alembic_head(ini_config, toml_config)
 
         # Bring the DB to the current head before autogenerating; Alembic rejects
         # --autogenerate when the database is behind the migration head.
