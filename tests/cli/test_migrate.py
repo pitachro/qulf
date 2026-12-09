@@ -1,4 +1,5 @@
 import builtins
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -312,3 +313,166 @@ class TestQulfMigrateCommand:
         result = runner.invoke(app)
         assert result.exit_code == 0
         assert mock_run.call_count == 1
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_pyproject_toml_script_location(
+        self, mock_run: MagicMock, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        Path("alembic.ini").write_text("[alembic]\n")
+        versions_dir = Path("migrations/versions")
+        versions_dir.mkdir(parents=True)
+        (versions_dir / "rev_1.py").write_text(
+            'revision = "rev_1"\ndown_revision = None\n'
+        )
+        Path("pyproject.toml").write_text(
+            '[tool.alembic]\nscript_location = "migrations"\n'
+        )
+
+        result = runner.invoke(app)
+        assert result.exit_code == 0
+        assert mock_run.call_count == 1
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_pyproject_only_without_ini(
+        self, mock_run: MagicMock, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        versions_dir = Path("migrations/versions")
+        versions_dir.mkdir(parents=True)
+        (versions_dir / "rev_1.py").write_text(
+            'revision = "rev_1"\ndown_revision = None\n'
+        )
+        Path("pyproject.toml").write_text(
+            '[tool.alembic]\nscript_location = "migrations"\n'
+        )
+
+        result = runner.invoke(app)
+        assert result.exit_code == 0
+        assert mock_run.call_count == 1
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_pyproject_unrelated_toml_no_ini_fails(
+        self, mock_run: MagicMock, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        Path("pyproject.toml").write_text('[tool.qulf]\napp = "dummy_app:auth"\n')
+
+        result = runner.invoke(app)
+        assert result.exit_code == 1
+        assert "'alembic.ini' not found" in result.stdout
+        mock_run.assert_not_called()
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_invalid_pyproject_toml_surfaces_command_error(
+        self, mock_run: MagicMock, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        Path("pyproject.toml").write_text('[tool]\nalembic = "invalid"\n')
+
+        result = runner.invoke(app)
+        assert result.exit_code == 1
+        assert "Error reading Alembic configuration" in result.stdout
+        assert "Incorrect TOML format" in result.stdout
+        mock_run.assert_not_called()
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_alembic_config_env_pyproject_toml(
+        self,
+        mock_run: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        setup_dummy_app: None,
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        versions_dir = Path("custom/migrations/versions")
+        versions_dir.mkdir(parents=True)
+        (versions_dir / "rev_base.py").write_text(
+            'revision = "rev_base"\ndown_revision = None\n'
+        )
+        (versions_dir / "rev_a.py").write_text(
+            'revision = "rev_a"\ndown_revision = "rev_base"\n'
+        )
+        (versions_dir / "rev_b.py").write_text(
+            'revision = "rev_b"\ndown_revision = "rev_base"\n'
+        )
+        custom_toml = Path("custom/pyproject.toml")
+        custom_toml.write_text(
+            '[tool.alembic]\nscript_location = "custom/migrations"\n'
+        )
+        monkeypatch.setenv("ALEMBIC_CONFIG", str(custom_toml))
+
+        result = runner.invoke(app)
+        assert result.exit_code == 1
+        assert "rev_a" in result.stdout
+        assert "rev_b" in result.stdout
+        mock_run.assert_not_called()
+
+    def test_migrate_sqlalchemy_alembic_config_env_missing_file(
+        self, monkeypatch: pytest.MonkeyPatch, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        monkeypatch.setenv("ALEMBIC_CONFIG", "missing/alembic.ini")
+
+        result = runner.invoke(app)
+        assert result.exit_code == 1
+        assert "'missing/alembic.ini' not found" in result.stdout
+
+    def test_migrate_sqlalchemy_real_subprocess_pyproject_parity(
+        self, monkeypatch: pytest.MonkeyPatch, setup_dummy_app: None
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        monkeypatch.setenv(
+            "PATH",
+            f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}",
+        )
+
+        subprocess.run(["alembic", "init", "-t", "pyproject", "migrations"], check=True)
+
+        ini_path = Path("alembic.ini")
+        ini_path.write_text(
+            ini_path.read_text(encoding="utf-8").replace(
+                "driver://user:pass@localhost/dbname", "sqlite:///./test.db"
+            ),
+            encoding="utf-8",
+        )
+
+        env_path = Path("migrations/env.py")
+        env_path.write_text(
+            env_path.read_text(encoding="utf-8").replace(
+                "target_metadata = None",
+                "from sqlalchemy import MetaData\n\ntarget_metadata = MetaData()",
+            ),
+            encoding="utf-8",
+        )
+
+        subprocess.run(
+            ["alembic", "revision", "-m", "base", "--rev-id", "rev_base"], check=True
+        )
+        subprocess.run(["alembic", "upgrade", "head"], check=True)
+        subprocess.run(
+            ["alembic", "revision", "-m", "branch_a", "--rev-id", "rev_a"], check=True
+        )
+        subprocess.run(
+            [
+                "alembic",
+                "revision",
+                "-m",
+                "branch_b",
+                "--head",
+                "rev_base",
+                "--splice",
+                "--rev-id",
+                "rev_b",
+            ],
+            check=True,
+        )
+
+        blocked = runner.invoke(app, ["--apply"])
+        assert blocked.exit_code == 1
+        assert "rev_a" in blocked.stdout
+        assert "rev_b" in blocked.stdout
+
+        subprocess.run(["alembic", "merge", "heads", "-m", "merge"], check=True)
+
+        recovered = runner.invoke(app, ["--apply", "-m", "after_merge"])
+        assert recovered.exit_code == 0
