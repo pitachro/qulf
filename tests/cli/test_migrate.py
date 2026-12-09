@@ -37,10 +37,15 @@ def setup_dummy_app(monkeypatch: pytest.MonkeyPatch) -> None:
     Path(".qulf.toml").write_text("[qulf]\napp = 'dummy_app:auth'\n")
 
 
-def _setup_alembic_project(revisions: dict[str, str | None] | None = None) -> None:
-    Path("alembic.ini").write_text("[alembic]\nscript_location = alembic\n")
-    versions_dir = Path("alembic/versions")
+def _setup_alembic_project(
+    revisions: dict[str, str | None] | None = None,
+    base_dir: Path = Path("."),
+) -> Path:
+    config_path = base_dir / "alembic.ini"
+    script_dir = base_dir / "alembic"
+    versions_dir = script_dir / "versions"
     versions_dir.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(f"[alembic]\nscript_location = {script_dir}\n")
     for rev, down_rev in (revisions or {}).items():
         (versions_dir / f"{rev}.py").write_text(
             f'revision = "{rev}"\n'
@@ -48,6 +53,7 @@ def _setup_alembic_project(revisions: dict[str, str | None] | None = None) -> No
             "branch_labels = None\n"
             "depends_on = None\n"
         )
+    return config_path
 
 
 class TestQulfMigrateCommand:
@@ -236,6 +242,7 @@ class TestQulfMigrateCommand:
         result = runner.invoke(app)
         assert result.exit_code == 1
         assert "Alembic is not installed" in result.stdout
+        assert "pip install qulf[alembic]" in result.stdout
         mock_run.assert_not_called()
 
     def test_migrate_sqlalchemy_missing_ini(self, setup_dummy_app: None) -> None:
@@ -269,3 +276,39 @@ class TestQulfMigrateCommand:
         result = runner.invoke(app)
         assert result.exit_code == 1
         assert "Unknown ORM" in result.stdout
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_honors_alembic_config_env(
+        self,
+        mock_run: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        setup_dummy_app: None,
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        _setup_alembic_project({"root_rev": None})
+        custom_cfg = _setup_alembic_project(
+            {"rev_base": None, "rev_a": "rev_base", "rev_b": "rev_base"},
+            base_dir=Path("custom"),
+        )
+        monkeypatch.setenv("ALEMBIC_CONFIG", str(custom_cfg))
+
+        result = runner.invoke(app)
+        assert result.exit_code == 1
+        assert "rev_a" in result.stdout
+        assert "rev_b" in result.stdout
+        mock_run.assert_not_called()
+
+    @patch("qulf.cli.commands.migrate.subprocess.run")
+    def test_migrate_sqlalchemy_alembic_config_env_single_head(
+        self,
+        mock_run: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        setup_dummy_app: None,
+    ) -> None:
+        sys.modules["dummy_app"].auth.db.name = "sqlalchemy"
+        custom_cfg = _setup_alembic_project({"rev_1": None}, base_dir=Path("custom"))
+        monkeypatch.setenv("ALEMBIC_CONFIG", str(custom_cfg))
+
+        result = runner.invoke(app)
+        assert result.exit_code == 0
+        assert mock_run.call_count == 1
