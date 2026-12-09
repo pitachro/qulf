@@ -67,6 +67,39 @@ def _run_command(cmd: list[str]) -> None:
         raise typer.Exit(1)
 
 
+def _ensure_single_alembic_head(config_path: Path = Path("alembic.ini")) -> None:
+    """Aborts if the Alembic script directory has multiple head revisions."""
+    # Lazy import because alembic is an optional extra.
+    try:
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+        from alembic.util import CommandError
+    except ImportError:
+        console.print(
+            "[bold red]Error:[/] Alembic is not installed. "
+            "Install it with [cyan]pip install qulf[alembic][/]."
+        )
+        raise typer.Exit(1)
+
+    try:
+        cfg = Config(str(config_path))
+        script = ScriptDirectory.from_config(cfg)
+        heads = script.get_heads()
+    except CommandError as e:
+        console.print(f"[bold red]Error reading Alembic configuration:[/] {e}")
+        raise typer.Exit(1)
+
+    if len(heads) > 1:
+        console.print("[bold red]Error:[/] Multiple Alembic migration heads detected:")
+        for head in heads:
+            console.print(f"  - [yellow]{head}[/]")
+        console.print(
+            "Resolve or merge them manually (e.g., [cyan]alembic merge heads[/]) "
+            "before running [cyan]qulf migrate[/]."
+        )
+        raise typer.Exit(1)
+
+
 @app.callback(invoke_without_command=True)
 def migrate_models(
     message: str = typer.Option(
@@ -118,6 +151,8 @@ def migrate_models(
                 "Please initialize Alembic in your project root."
             )
             raise typer.Exit(1)
+
+        _ensure_single_alembic_head()
 
         # Bring the DB to the current head before autogenerating; Alembic rejects
         # --autogenerate when the database is behind the migration head.
