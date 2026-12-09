@@ -1,4 +1,5 @@
 import importlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -69,15 +70,15 @@ def _run_command(cmd: list[str]) -> None:
 
 def _ensure_single_alembic_head(config_path: Path = Path("alembic.ini")) -> None:
     """Aborts if the Alembic script directory has multiple head revisions."""
-    # Lazy import because alembic is an optional extra.
     try:
         from alembic.config import Config
         from alembic.script import ScriptDirectory
         from alembic.util import CommandError
     except ImportError:
         console.print(
-            "[bold red]Error:[/] Alembic is not installed. "
-            "Install it with [cyan]pip install qulf[alembic][/]."
+            "[bold red]Error:[/] Alembic is not installed in Qulf's "
+            "Python environment.\n"
+            "Install it with [cyan]pip install qulf\\[alembic][/]."
         )
         raise typer.Exit(1)
 
@@ -145,14 +146,15 @@ def migrate_models(
             _run_command([sys.executable, "manage.py", "migrate"])
 
     elif orm_name in ["sqlalchemy", "sqlmodel"]:
-        if not Path("alembic.ini").exists():
+        alembic_config = Path(os.environ.get("ALEMBIC_CONFIG") or "alembic.ini")
+        if not alembic_config.exists():
             console.print(
-                "[bold red]Error:[/] 'alembic.ini' not found. "
+                f"[bold red]Error:[/] '{alembic_config}' not found. "
                 "Please initialize Alembic in your project root."
             )
             raise typer.Exit(1)
 
-        _ensure_single_alembic_head()
+        _ensure_single_alembic_head(alembic_config)
 
         # Bring the DB to the current head before autogenerating; Alembic rejects
         # --autogenerate when the database is behind the migration head.
